@@ -1,15 +1,16 @@
 # Panduan Instalasi ArduPilot SITL, ROS 2 (DDS), dan Gazebo
 
-![Ubuntu 24.04](https://img.shields.io/badge/Host-Ubuntu%2024.04-E95420?style=flat-square)
-![ROS 2 Humble](https://img.shields.io/badge/ROS%202-Humble-22314E?style=flat-square)
-![Gazebo Harmonic](https://img.shields.io/badge/Gazebo-Harmonic-1B72B3?style=flat-square)
-![Docker](https://img.shields.io/badge/Runtime-Docker-2496ED?style=flat-square)
+![Ubuntu 24.04](https://img.shields.io/badge/Host-Ubuntu%2024.04-E95420?style=flat-square&logo=ubuntu&logoColor=white)
+![ArduPilot SITL](https://img.shields.io/badge/SITL-%E2%96%B2%20ArduCopter%20V4.8.0--dev-D97706?style=flat-square)
+![ROS 2 Humble](https://img.shields.io/badge/ROS%202-Humble-22314E?style=flat-square&logo=ros&logoColor=white)
+![Gazebo Harmonic](https://img.shields.io/badge/Gazebo-Harmonic-1B72B3?style=flat-square&logo=gazebo&logoColor=white)
+![Docker](https://img.shields.io/badge/Runtime-Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 
 Panduan ringkas untuk memasang dan menjalankan simulasi drone ArduPilot SITL dengan ROS 2 Humble dan Gazebo Harmonic di dalam Docker pada Ubuntu.
 
 ---
 
-## ▸ 1. Spesifikasi
+## 1. Spesifikasi
 
 | Komponen | Nilai |
 | --- | --- |
@@ -24,7 +25,7 @@ Panduan ringkas untuk memasang dan menjalankan simulasi drone ArduPilot SITL den
 
 ---
 
-## ▸ 2. Instalasi Docker
+## 2. Instalasi Docker
 
 `[host]` Siapkan kunci GPG dan repositori resmi Docker untuk Ubuntu.
 ```bash
@@ -65,7 +66,7 @@ sudo iptables -t mangle -A PREROUTING -i $IF -j TTL --ttl-set 64
 ```
 
 > [!WARNING]
-> **▲ Perhatian:** Aturan TTL `iptables` di atas hilang setelah `reboot`. Jalankan ulang perintah tersebut jika ping dari container bridge kembali gagal.
+> **Perhatian:** Aturan TTL `iptables` di atas hilang setelah `reboot`. Jalankan ulang perintah tersebut jika ping dari container bridge kembali gagal.
 
 `[host]` Pasang `git` dan `x11-xserver-utils` sebelum melakukan clone dan konfigurasi layar X11.
 ```bash
@@ -117,7 +118,7 @@ docker commit ardupilot-dds ardupilot/ardupilot-dev-ros:with-msgs
 
 ---
 
-## ▸ 3. ArduPilot SITL
+## 3. ArduPilot SITL
 
 `[host]` Masuk kembali ke container `ardupilot-dds`.
 ```bash
@@ -150,7 +151,7 @@ colcon build
 
 ---
 
-## ▸ 4. Gazebo
+## 4. Gazebo
 
 `[host]` Izinkan akses layar X11 dari host sebelum menjalankan Gazebo.
 ```bash
@@ -211,7 +212,7 @@ source /ardu_ws/install/setup.bash
 ```
 
 > [!IMPORTANT]
-> **◆ Konfigurasi model Iris:** Atur `GZ_SIM_RESOURCE_PATH` dengan `/ardu_ws/install/ardupilot_gazebo/share` di posisi depan dan samakan `SDF_PATH` agar Gazebo dapat menemukan model drone Iris.
+> **Konfigurasi model Iris:** Atur `GZ_SIM_RESOURCE_PATH` dengan `/ardu_ws/install/ardupilot_gazebo/share` di posisi depan dan samakan `SDF_PATH` agar Gazebo dapat menemukan model drone Iris.
 
 `[container]` Simpan konfigurasi path resource model ke `~/.bashrc` container dan muat ulang.
 ```bash
@@ -228,9 +229,9 @@ docker commit ardupilot-dds ardupilot/ardupilot-dev-ros:with-gz
 
 ---
 
-## ▸ 5. Cara Menjalankan
+## 5. Cara Menjalankan
 
-### ◆ SITL + ROS 2 (Tanpa Gazebo)
+### SITL + ROS 2 (Tanpa Gazebo)
 
 `[container]` Jalankan simulasi SITL dengan DDS.
 ```bash
@@ -250,7 +251,7 @@ ros2 launch ardupilot_sitl sitl_dds_udp.launch.py \
     sitl:=127.0.0.1:5501
 ```
 
-### ◆ SITL dengan Peta dan Konsol
+### SITL dengan Peta dan Konsol
 
 `[container]` Pindah ke direktori ArduPilot dan jalankan `sim_vehicle.py` untuk membuka konsol dan peta MAVProxy.
 ```bash
@@ -261,7 +262,7 @@ cd /ardu_ws/src/ardupilot
 > [!NOTE]
 > **▸ Catatan:** Perintah terbang (`mode guided`, `arm throttle`, `takeoff 5`, `mode land`) diketik langsung pada terminal yang sama setelah prompt MAVProxy muncul.
 
-### ◆ Gazebo + SITL + ROS 2
+### Gazebo + SITL + ROS 2
 
 `[host]` Aktifkan izin layar X11 sebelum menjalankan simulasi.
 ```bash
@@ -280,7 +281,7 @@ source /ardu_ws/install/setup.bash
 ros2 launch ardupilot_gz_bringup iris_runway.launch.py rviz:=true use_gz_tf:=true
 ```
 
-### ◆ Terbang via MAVProxy (Gazebo + SITL ROS 2)
+### Terbang via MAVProxy (Gazebo + SITL ROS 2)
 
 `[host]` Buka terminal baru, lalu masuk ke dalam container `ardupilot-dds`.
 ```bash
@@ -301,7 +302,7 @@ mode land
 ```
 
 > [!TIP]
-> **✓ Info:** Jika simulasi berhenti atau macet, bersihkan seluruh proses sisa sebelum menjalankan ulang.
+> **Info:** Jika simulasi berhenti atau macet, bersihkan seluruh proses sisa sebelum menjalankan ulang.
 
 `[container]` Hentikan seluruh proses simulasi yang masih tertahan.
 ```bash
@@ -310,7 +311,7 @@ pkill -9 -f "gz sim"; pkill -9 -f arducopter; pkill -9 -f micro_ros_agent; pkill
 
 ---
 
-## ▸ 6. Verifikasi
+## 6. Verifikasi
 
 `[container]` Pastikan node `/ap` muncul, agen `micro_ros_agent` aktif, dan topik `/ap/time` mengirim data saat SITL berjalan.
 ```bash
@@ -322,7 +323,7 @@ ros2 topic echo /ap/time --once
 
 ---
 
-## ▸ 7. Troubleshooting
+## 7. Troubleshooting
 
 | Masalah | Penyebab | Solusi |
 | --- | --- | --- |
