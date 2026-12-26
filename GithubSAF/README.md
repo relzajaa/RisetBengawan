@@ -184,7 +184,7 @@ export GZ_VERSION=harmonic
 vcs import --input https://raw.githubusercontent.com/ArduPilot/ardupilot_gz/main/ros2_gz.repos --recursive --skip-existing src
 ```
 
-`[container]` Tambahkan daftar `rosdep` untuk Gazebo Harmonic dan pasang seluruh dependensi yang diperlukan.
+`[container]` Tambahkan daftar `rosdep` untuk Gazebo Harmonic dan pasang seluruh dependensi yang diperlukan. Jika `rosdep update` meminta inisialisasi, jalankan `rosdep init` lebih dulu.
 ```bash
 mkdir -p /etc/ros/rosdep/sources.list.d
 wget https://raw.githubusercontent.com/osrf/osrf-rosdep/master/gz/00-gazebo.list -O /etc/ros/rosdep/sources.list.d/00-gazebo.list
@@ -293,6 +293,8 @@ docker exec -it ardupilot-dds bash
 mavproxy.py --master=udp:127.0.0.1:14550
 ```
 
+Tunggu sampai muncul `EKF3 ... is using GPS`. Ketik `takeoff` segera setelah `arm`, kalau tidak drone akan *disarm* otomatis.
+
 `[container]` Ketik perintah berikut secara berurutan pada prompt MAVProxy untuk lepas landas dan mendarat.
 ```text
 mode guided
@@ -332,6 +334,7 @@ Jika container terhapus, ulangi perintah `docker run` di bagian 2 dengan image `
 
 ## 7. Verifikasi
 
+`[container]` Jalankan SITL + ROS 2 (tanpa Gazebo), lalu buka terminal baru dan masuk ke container untuk mengecek.
 `[container]` Pastikan node `/ap` muncul, agen `micro_ros_agent` aktif, dan topik `/ap/time` mengirim data saat SITL berjalan.
 ```bash
 ros2 node list
