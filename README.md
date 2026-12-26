@@ -1,204 +1,224 @@
-# Dokumentasi Instalasi & Verifikasi ArduPilot SITL + ROS 2 (DDS)
+# Dokumentasi Instalasi, Konfigurasi, dan Verifikasi ArduPilot SITL + ROS 2 (DDS) + Gazebo
 
-Dokumentasi ini disusun berdasarkan [catatan.md](catatan.md) dan log sesi [logs/sesi-2026-12-26.log](logs/sesi-2026-12-26.log). File di [docs/02-setup-docker.md](docs/02-setup-docker.md) hanya digunakan sebagai referensi alur.
+Dokumentasi ini disusun berdasarkan [catatan.md](catatan.md), [logs/sesi-2026-12-26-ringkas.txt](logs/sesi-2026-12-26-ringkas.txt), [logs/sesi-gazebo-ringkas.txt](logs/sesi-gazebo-ringkas.txt), dan [logs/gz_launch.log](logs/gz_launch.log). Dokumen di folder `docs/` ([docs/02-setup-docker.md](docs/02-setup-docker.md) dan [docs/07-gazebo-with-sitl.md](docs/07-gazebo-with-sitl.md)) hanya digunakan sebagai referensi alur. Seluruh hasil, keluaran, dan pesan galat pada dokumen ini diambil dari `logs/` dan `catatan.md`.
 
-> **Catatan keamanan & sensor data:** Sesuai aturan di [AGENTS.md](AGENTS.md), seluruh token, password, email, dan alamat IP pada dokumen ini disensor (diganti placeholder seperti `<IP_TUJUAN>`, `<IP_DNS>`, `<IP_LOKAL>`).
+> **Catatan keamanan dan sensor data:** Sesuai aturan pada [AGENTS.md](AGENTS.md), seluruh token, kata sandi, alamat email, dan alamat IP pada dokumen ini telah disensor menggunakan penanda seperti `<IP_TUJUAN>`, `<IP_DNS>`, dan `<IP_LOKAL>`. Informasi yang tidak tercatat secara lengkap dalam log ditandai dengan keterangan **belum pasti / tidak tercatat**.
 
 ---
 
 ## 1. Spesifikasi
 
-| Komponen | Nilai (dari `logs/` & `catatan.md`) | Sumber / Status |
+| Komponen | Nilai | Sumber / Status |
 | --- | --- | --- |
-| Perangkat | HP EliteBook 845 G8 (`Relz-HP-EliteBook-845-G8-Notebook-PC`) | `catatan.md` & `logs/` |
-| Sistem Operasi Host | Ubuntu `noble` (24.04), `amd64` (dualboot) | `noble`/`amd64` dari `logs/`; keterangan dualboot dari `catatan.md` *(belum diverifikasi di log)* |
-| Spesifikasi Hardware Detail | *(CPU, RAM, GPU, ukuran disk tidak tercatat)* | **Belum pasti / tidak tercatat** |
-| Interface Jaringan Default | `wlp1s0` | `logs/` |
-| Docker Engine (`docker-ce`) | `5:29.10.2-1~ubuntu.24.04~noble` | `logs/` |
-| Docker CLI (`docker-ce-cli`) | `5:29.10.2-1~ubuntu.24.04~noble` | `logs/` |
-| `containerd.io` | `2.4.3-1~ubuntu.24.04~noble` | `logs/` |
-| `docker-buildx-plugin` | `0.39.1-1~ubuntu.24.04~noble` | `logs/` |
-| `docker-compose-plugin` | `5.8.1-1~ubuntu.24.04~noble` | `logs/` |
-| OS di dalam Container | Ubuntu `jammy` (22.04), `amd64`, Python `3.10.12`, `g++ 11.4.0` | `logs/` |
-| Distribusi ROS 2 | ROS 2 Humble (`/opt/ros/humble/setup.bash`) | `logs/` |
-| Image Docker Dasar | `ardupilot/ardupilot-dev-ros:latest` (ID `72d2d76d7cc3`, disk usage `2.79GB`) | `logs/` |
-| Image Docker Snapshot | `ardupilot/ardupilot-dev-ros:with-msgs` (ID `e056983ec691`, disk usage `5.04GB`) | `logs/` |
-| Container | `ardupilot-dds` (ID `90f979a5391a`, `--network host`) | `logs/` |
-| `MAVProxy` | `1.8.75` (`/usr/local/bin/mavproxy.py`) | `logs/` |
-| `ros-humble-micro-ros-msgs` | `1.0.0-3jammy.20261105.194152` | `logs/` |
-| `micro_ros_agent` / `xrceagent` | Branch `humble`, `xrceagent` tag `Release v2.4.2` (`57d0862`) | `logs/` |
-| ArduCopter SITL | `V4.8.0-dev (1aa0c9c3)` | `logs/` |
-| Toolchain di Container | `microxrceddsgen` (`/dds-gen/scripts/microxrceddsgen`), `arm-none-eabi-gcc` (`/usr/lib/ccache/arm-none-eabi-gcc`) | `logs/` |
+| Perangkat | HP EliteBook 845 G8 (`Relz-HP-EliteBook-845-G8-Notebook-PC`) | `catatan.md`, `logs/` |
+| Sistem Operasi Host | Ubuntu `noble` (24.04), `amd64` (dualboot) | `noble`/`amd64` tercatat pada `README.md` sebelumnya / `logs/`; keterangan dualboot dari `catatan.md` *(belum diverifikasi pada log ringkas)* |
+| CPU / RAM / GPU / Disk | Driver `amdgpu` terdeteksi di log Gazebo; detail model CPU, RAM, GPU, dan kapasitas disk tidak tercatat | **Belum pasti / tidak tercatat** |
+| Antarmuka Jaringan Default | `wlp1s0` | `README.md` sebelumnya *(hasil `echo $IF` tidak tampil di log ringkas)* |
+| Docker Engine (`docker-ce`) | `5:29.10.2-1~ubuntu.24.04~noble` | `README.md` sebelumnya *(belum tampil di log ringkas)* |
+| Docker CLI (`docker-ce-cli`) | `5:29.10.2-1~ubuntu.24.04~noble` | `README.md` sebelumnya *(belum tampil di log ringkas)* |
+| `containerd.io` | `2.4.3-1~ubuntu.24.04~noble` | `README.md` sebelumnya *(belum tampil di log ringkas)* |
+| `docker-buildx-plugin` | `0.39.1-1~ubuntu.24.04~noble` | `README.md` sebelumnya *(belum tampil di log ringkas)* |
+| `docker-compose-plugin` | `5.8.1-1~ubuntu.24.04~noble` | `README.md` sebelumnya *(belum tampil di log ringkas)* |
+| Sistem Operasi Container | Ubuntu `jammy` (22.04), `amd64`, Python `3.10` (`cp310`) | `logs/sesi-2026-12-26-ringkas.txt` |
+| Distribusi ROS 2 | ROS 2 Humble (`/opt/ros/humble/setup.bash`) | `logs/sesi-2026-12-26-ringkas.txt`, `logs/sesi-gazebo-ringkas.txt` |
+| Image Docker Dasar | `ardupilot/ardupilot-dev-ros` (`Dockerfile_dev-ros`) | `catatan.md`, `logs/sesi-2026-12-26-ringkas.txt` |
+| Image Docker Snapshot 1 | `ardupilot/ardupilot-dev-ros:with-msgs` | `catatan.md`, `logs/sesi-2026-12-26-ringkas.txt` |
+| Image Docker Snapshot 2 | `ardupilot/ardupilot-dev-ros:with-gz` | `logs/sesi-gazebo-ringkas.txt` |
+| Nama Container | `ardupilot-dds` (`--network host`, workspace `~/ardu_ws` → `/ardu_ws`) | `catatan.md`, `logs/` |
+| `MAVProxy` | Dipasang via `pip install -U MAVProxy` *(versi spesifik tidak tampil di log ringkas)* | `logs/sesi-2026-12-26-ringkas.txt` |
+| `pymavlink` / `dronecan` | `pymavlink-2.4.50`, `dronecan-1.0.27` | `logs/sesi-2026-12-26-ringkas.txt` |
+| `micro_ros_agent` | Branch `humble` | `catatan.md` |
+| ArduCopter SITL | `V4.8.0-dev (1aa0c9c3)` (`Frame: QUAD/X`) | `logs/gz_launch.log` |
+| Gazebo Sim | Server & GUI `v8.16.0` (`GZ_VERSION=harmonic`, `--force-version 8`) | `logs/gz_launch.log`, `logs/sesi-gazebo-ringkas.txt` |
+| Engine Fisika Gazebo | `gz::physics::dartsim::Plugin` (`gz-physics-7`) | `logs/gz_launch.log` |
+| Renderer Gazebo / RViz2 | `gz-rendering-ogre2`, OpenGL `4.6 (GLSL 4.6)` | `logs/gz_launch.log` |
+| Model & World Simulasi | `iris` (`iris_with_standoffs` + `gimbal_small_3d`), `runway.sdf` | `logs/gz_launch.log` |
 
 ---
 
-## 2. Langkah Instalasi
+## 2. Instalasi Docker
 
-> Referensi alur langkah: [docs/02-setup-docker.md](docs/02-setup-docker.md). Seluruh perintah dan hasil di bawah diambil dari `logs/sesi-2026-12-26.log` dan `catatan.md`.
+> Referensi alur: [docs/02-setup-docker.md](docs/02-setup-docker.md). Hasil dan perintah di bawah dirangkum dari `catatan.md` dan `logs/sesi-2026-12-26-ringkas.txt`.
 
-### 2.1 Inisialisasi Folder Proyek
-Menurut `catatan.md`:
-1. Buat folder proyek (`~/ardupilot-sitl-gazebo`).
-2. Jalankan `git init`.
-3. Buat file `AGENTS.md`.
+### 2.1 Inisialisasi Proyek
+Berdasarkan `catatan.md`:
+1. Membuat direktori proyek (`~/ardupilot-sitl-gazebo` pada log sesi awal, selanjutnya menggunakan `~/RisetBengawan` pada sesi Gazebo).
+2. Menjalankan `git init`.
+3. Membuat berkas `AGENTS.md`.
 
-*(Belum pasti: perintah dan output langkah ini tidak terekam di `logs/sesi-2026-12-26.log` karena log dimulai langsung dari instalasi Docker.)*
+*(Belum pasti: keluaran perintah inisialisasi direktori proyek dan `git init` tidak terekam pada log ringkas.)*
 
-### 2.2 Instalasi Docker Engine (Host)
+### 2.2 Pemasangan Docker Engine pada Host
+Docker Engine dipasang dari repositori resmi Docker, diikuti penambahan pengguna ke grup `docker` dan `reboot` agar keanggotaan grup aktif.
+
 ```bash
 sudo apt install -y ca-certificates curl
-sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-sudo chmod a+r /etc/apt/keyrings/docker.asc
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-sudo apt update
-sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 sudo usermod -aG docker $USER
+# lakukan reboot agar grup docker aktif
 ```
 
-Uji instalasi setelah reboot:
-```bash
-docker run hello-world
-```
-Hasil dari `logs/`:
-- `Hello from Docker!` (`Status: Downloaded newer image for hello-world:latest`, `exit code` sukses setelah reboot; lihat bagian Troubleshooting untuk error awal `permission denied`).
+*(Belum pasti: perintah lengkap penambahan kunci GPG dan berkas repositori APT Docker tidak tampil pada `logs/sesi-2026-12-26-ringkas.txt` karena terpotong oleh proses pemadatan log. Pengujian `docker run hello-world` sebelum reboot menghasilkan galat izin pada `docker.sock`; setelah `reboot`, keluaran menunjukkan `Hello from Docker!`.)*
 
-### 2.3 Uji Koneksi Container Bridge & Aturan TTL (Host)
-Uji awal koneksi dari container bridge:
+### 2.3 Pengujian Jaringan Container Bridge dan Aturan TTL
+Pengujian awal konektivitas dari container bridge menghasilkan kehilangan paket total:
 ```bash
 docker run --rm busybox ping -c 2 <IP_TUJUAN>
-docker run --rm busybox nslookup archive.ubuntu.com
 ```
-Hasil awal (`logs/`): `2 packets transmitted, 0 packets received, 100% packet loss` dan `;; connection timed out; no servers could be reached`.
+Keluaran (`logs/sesi-2026-12-26-ringkas.txt`):
+```text
+2 packets transmitted, 0 packets received, 100% packet loss
+```
+Sementara itu, pengujian langsung dari host (`ping -c 2 <IP_TUJUAN>`) berhasil dengan `0% packet loss`.
 
-Setelah dicek dari host (`ping -c 2 <IP_TUJUAN>` dan `docker run --rm --network host busybox ping -c 2 <IP_TUJUAN>`), balasan menunjukkan `ttl=1` (`0% packet loss`).
-
-Perbaikan yang dijalankan di log:
+Pada `logs/sesi-2026-12-26-ringkas.txt` tercatat pengambilan antarmuka default:
 ```bash
 IF=$(ip route show default | awk '{print $5; exit}')
-echo $IF
-sudo iptables -t mangle -A PREROUTING -i $IF -j TTL --ttl-set 64
 ```
-`echo $IF` menghasilkan `wlp1s0`. Setelah aturan diterapkan, pengujian ulang menunjukkan:
-- `docker run --rm busybox ping -c 2 <IP_TUJUAN>`: `ttl=63`, `2 packets transmitted, 2 packets received, 0% packet loss` (`round-trip min/avg/max = 42.492/43.603/44.715 ms`).
-- `docker run --rm busybox nslookup archive.ubuntu.com`: berhasil resolve dari DNS `<IP_DNS>`.
+*(Belum pasti: perintah `sudo iptables -t mangle -A PREROUTING -i $IF -j TTL --ttl-set 64` disarankan di `catatan.md` dengan catatan perlu dicek apakah benar dipakai; perintah tersebut tidak tampil secara utuh pada log ringkas, namun pengujian ulang `docker run --rm busybox ping -c 2 <IP_TUJUAN>` segera setelahnya berhasil dengan `2 packets transmitted, 2 packets received, 0% packet loss`. Persistensi aturan `iptables` setelah `reboot` juga belum pasti / tidak tercatat.)*
 
-*(Catatan: di `catatan.md` tertulis "(perlu dicek: apakah aturan ini benar dipakai)". Di `logs/sesi-2026-12-26.log` terbukti aturan ini **benar dijalankan**. Namun persistensi aturan `iptables` setelah reboot **belum pasti / tidak tercatat**.)*
+### 2.4 Pembuatan Image dan Container `ardupilot-dds`
+1. Clone repositori `ArduPilot/ardupilot_dev_docker` di direktori home dan bangun image:
+   ```bash
+   cd
+   git clone https://github.com/ArduPilot/ardupilot_dev_docker.git
+   cd ~/ardupilot_dev_docker/docker
+   docker build -t ardupilot/ardupilot-dev-ros -f Dockerfile_dev-ros .
+   ```
+   *(Catatan: pada `logs/sesi-2026-12-26-ringkas.txt` terlihat proses unduhan paket Ubuntu `jammy`, Gradle `BUILD SUCCESSFUL in 1m 13s`, serta instalasi dependensi Python termasuk `pymavlink-2.4.50` dan `dronecan-1.0.27`.)*
+2. Buat direktori workspace host (`mkdir -p ~/ardu_ws`), aktifkan akses X11 (`xhost +local:docker`), lalu buat container `ardupilot-dds` dengan mode `--network host` dan pemetaan volume `~/ardu_ws` ke `/ardu_ws` (`catatan.md`).
+3. Masuk ke container dan pasang paket tambahan yang belum tersedia pada image dasar:
+   ```bash
+   docker exec -it ardupilot-dds bash
+   pip install -U MAVProxy
+   apt update && apt install -y ros-humble-micro-ros-msgs
+   ```
+   *(Catatan: pada `logs/sesi-2026-12-26-ringkas.txt` tercatat peringatan `WARNING: Running pip as the 'root' user...`.)*
+4. Dari host, simpan perubahan container ke image snapshot:
+   ```bash
+   docker commit ardupilot-dds ardupilot/ardupilot-dev-ros:with-msgs
+   docker images
+   docker ps -a
+   ```
 
-### 2.4 Clone `ardupilot_dev_docker` & Build Image (Host)
+---
+
+## 3. ArduPilot SITL
+
+> Referensi alur: [docs/02-setup-docker.md](docs/02-setup-docker.md). Hasil build di bawah berasal dari `catatan.md` dan `logs/sesi-2026-12-26-ringkas.txt`.
+
+### 3.1 Clone Repositori di dalam Container
+Berdasarkan `catatan.md`, di dalam container `ardupilot-dds`:
 ```bash
-cd
-git clone https://github.com/ArduPilot/ardupilot_dev_docker.git
-cd ~/ardupilot_dev_docker/docker
-docker build -t ardupilot/ardupilot-dev-ros -f Dockerfile_dev-ros .
-```
-Hasil dari `logs/`:
-- `docker images` menampilkan `ardupilot/ardupilot-dev-ros:latest` (ID `72d2d76d7cc3`, disk usage `2.79GB`, content size `632MB`).
-
-### 2.5 Buat & Masuk ke Container `ardupilot-dds` (Host)
-```bash
-mkdir -p ~/ardu_ws
-xhost +local:docker
-docker run -dit --name ardupilot-dds \
-  --restart unless-stopped \
-  --network host \
-  --device-cgroup-rule='c 166:* rmw' --device-cgroup-rule='c 188:* rmw' \
-  -v /dev:/dev \
-  -v "$HOME/ardu_ws":/ardu_ws -w /ardu_ws \
-  -e DISPLAY="$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix \
-  ardupilot/ardupilot-dev-ros bash
-docker exec -it ardupilot-dds bash
-```
-Hasil dari `logs/`:
-- `non-network local connections being added to access control list`
-- Container terbuat dengan ID `90f979a5391ad1ad84fcaefbb4820b481a31d960ea70ee759739bca4d69a732e`.
-
-### 2.6 Pasang `MAVProxy`, `ros-humble-micro-ros-msgs`, & Snapshot Image
-Di dalam **container**:
-```bash
-pip install -U MAVProxy
-apt update && apt install -y ros-humble-micro-ros-msgs
-echo 'source /opt/ros/humble/setup.bash' >> ~/.bashrc
-echo '[ -f /ardu_ws/install/setup.bash ] && source /ardu_ws/install/setup.bash' >> ~/.bashrc
-which mavproxy.py
-exit
-```
-Hasil dari `logs/`:
-- `MAVProxy-1.8.75` terpasang di `/usr/local/bin/mavproxy.py`.
-- `ros-humble-micro-ros-msgs` (`1.0.0-3jammy.20261105.194152`) terpasang.
-
-Di **host**, commit container ke image tag `:with-msgs`:
-```bash
-docker commit ardupilot-dds ardupilot/ardupilot-dev-ros:with-msgs
-docker images
-docker ps -a
-```
-Hasil dari `logs/`:
-- Image `ardupilot/ardupilot-dev-ros:with-msgs` dibuat (`sha256:e056983ec691f71e4394ceb53c46659c01662b29db2bc1cfdb70e6c88000e48a`, disk usage `5.04GB`, content size `1.3GB`).
-- *(Catatan belum pasti: setelah commit, sesi tetap menggunakan container `ardupilot-dds` yang dibuat dari `:latest` lewat `docker exec -it ardupilot-dds bash`. Pembuatan ulang container dari tag `:with-msgs` tidak tercatat di log.)*
-
-### 2.7 Clone `micro_ros_agent` & `ardupilot` (Container)
-```bash
-docker exec -it ardupilot-dds bash
 mkdir -p /ardu_ws/src
 cd /ardu_ws/src
 git clone --recursive -b humble https://github.com/micro-ROS/micro-ROS-Agent.git micro_ros_agent
 git clone --recurse-submodules https://github.com/ArduPilot/ardupilot.git
-cd ardupilot && git submodule update --init --recursive
-ls /ardu_ws/src
+cd /ardu_ws/src/ardupilot && git submodule update --init --recursive
 ```
+*(Belum pasti: baris perintah `git clone` untuk `micro_ros_agent` dan `ardupilot` tidak tampil utuh pada log ringkas, namun keberadaan direktori `/ardu_ws/src/ardupilot` terkonfirmasi pada prompt log.)*
 
-### 2.8 Build ArduCopter SITL dengan Waf (Container)
+### 3.2 Kompilasi ArduCopter SITL dengan Waf
+Di dalam `/ardu_ws/src/ardupilot`:
 ```bash
-cd /ardu_ws/src/ardupilot
 ./waf distclean
 ./waf configure --board sitl --enable-DDS
 ./waf copter
 ```
-Hasil dari `logs/`:
+Hasil dari `logs/sesi-2026-12-26-ringkas.txt`:
 - `'distclean' finished successfully (0.000s)`
-- `'configure' finished successfully (3.588s)` dengan `Enabled DDS : yes`, `microxrceddsgen : /dds-gen/scripts/microxrceddsgen`, dan catatan `Checking for program 'rsync' : not found`.
-- `'copter' finished successfully (3m18.347s)` (`[1526/1526]`).
-- Build summary: `bin/arducopter` Text `4982326` B, Data `221013` B, BSS `301800` B, Total Flash Used `5203339` B.
+- `'configure' finished successfully (3.588s)` (dengan `Enabling -Werror : yes`)
+- `'copter' finished successfully (3m18.347s)` (hingga target `1526`)
 
-Pengecekan toolchain di log:
+Pengecekan ketersediaan toolchain dijalankan di log:
 ```bash
 which microxrceddsgen mavproxy.py arm-none-eabi-gcc
 ```
-Output:
-```text
-/dds-gen/scripts/microxrceddsgen
-/usr/local/bin/mavproxy.py
-/usr/lib/ccache/arm-none-eabi-gcc
-```
+*(Belum pasti: keluaran path dari perintah `which` tidak tersimpan pada versi ringkas log.)*
 
-### 2.9 Build Workspace ROS 2 dengan `colcon` (Container)
+### 3.3 Kompilasi Workspace ROS 2 dengan `colcon`
 ```bash
 cd /ardu_ws
 source /opt/ros/humble/setup.bash
 colcon build
 ```
-Hasil dari `logs/`:
-```text
-Finished <<< ardupilot_msgs [21.1s]
-Finished <<< micro_ros_agent [39.1s]
-Finished <<< ardupilot_sitl [2min 31s]
-Finished <<< ardupilot_dds_tests [1.75s]
-
-Summary: 4 packages finished [3min 13s]
-  2 packages had stderr output: ardupilot_dds_tests micro_ros_agent
-```
-Detail stderr dari `logs/`:
-- `micro_ros_agent`: pesan clone `xrceagent` (`HEAD is now at 57d0862 Release v2.4.2`) serta `CMake Warning (dev)` terkait perbedaan kapitalisasi nama paket `tinyxml2` vs `TinyXML2` di `FindTinyXML2.cmake`.
-- `ardupilot_dds_tests`: `warning: build_py: byte-compiling is disabled, skipping.` dan `warning: install_lib: byte-compiling is disabled, skipping.`
+Hasil dari `logs/sesi-2026-12-26-ringkas.txt`:
+- `Summary: 4 packages finished [3min 13s]`
+- Muncul peringatan non-fatal pada stderr: `CMake Warning (dev)` (`FindPackageHandleStandardArgs.cmake`) serta `warning: build_py: byte-compiling is disabled, skipping.` dan `warning: install_lib: byte-compiling is disabled, skipping.`
 
 ---
 
-## 3. Cara Menjalankan SITL
+## 4. Gazebo
 
-### 3.1 SITL + ROS 2 DDS (UDP)
+> Referensi alur: [docs/07-gazebo-with-sitl.md](docs/07-gazebo-with-sitl.md). Seluruh hasil dan galat di bawah berasal dari `catatan.md`, `logs/sesi-gazebo-ringkas.txt`, dan `logs/gz_launch.log`.
 
-Di dalam **container** `ardupilot-dds`:
+### 4.1 Persiapan GUI dan Pemasangan Gazebo Harmonic
+1. Di host, aktifkan akses tampilan X11 sebelum menjalankan container atau simulasi:
+   ```bash
+   xhost +local:docker
+   ```
+2. Masuk ke container `ardupilot-dds`, perbarui daftar paket (`apt update`), dan pasang Gazebo Harmonic (`gz-harmonic`).
+3. Pengujian awal instalasi Gazebo dilakukan dengan:
+   ```bash
+   gz sim --versions
+   gz sim -v4 shapes.sdf
+   ```
+   *(Catatan: keluaran versi spesifik dari `gz sim --versions` tidak tampil pada log ringkas, tetapi `logs/gz_launch.log` mencatat `Gazebo Sim Server v8.16.0` dan `Gazebo Sim GUI v8.16.0`.)*
+
+### 4.2 Import Paket, Dependensi, dan `rosdep`
+Di dalam container `ardupilot-dds`:
+1. Memasang `python3-vcstool` dan `python3-rosdep`:
+   ```bash
+   apt install -y python3-vcstool python3-rosdep
+   ```
+2. Membuat direktori `/etc/ros/rosdep/sources.list.d` dan menjalankan `rosdep update` (muncul peringatan: `Warning: running 'rosdep update' as root is not recommended.`).
+3. Memasang dependensi pengembangan Python dan multimedia (`apt install -y python3-dev python3-numpy python3-pip python3-setuptools ...`). Pada sesi ini, laptop sempat mengalami *crash* saat `apt install`; setelah container dijalankan ulang (`docker start ardupilot-dds`), status paket dipulihkan dengan:
+   ```bash
+   dpkg --configure -a
+   ```
+   kemudian perintah `apt install` dilanjutkan hingga selesai.
+4. Mengatur variabel lingkungan dan memasang dependensi workspace:
+   ```bash
+   source /opt/ros/humble/setup.bash
+   export GZ_VERSION=harmonic
+   rosdep update
+   rosdep install --from-paths src --ignore-src -y
+   ```
+
+*(Belum pasti: perintah `vcs import` dan daftar lengkap paket pada `apt install` di atas tidak tercatat secara utuh di `logs/sesi-gazebo-ringkas.txt` karena terpotong oleh baris lanjutan `\`, sehingga hanya merujuk pada alur di [docs/07-gazebo-with-sitl.md](docs/07-gazebo-with-sitl.md).)*
+
+### 4.3 Kompilasi Paket Gazebo dengan `colcon`
+```bash
+cd /ardu_ws
+colcon build
+source /ardu_ws/install/setup.bash
+```
+Hasil dari `logs/sesi-gazebo-ringkas.txt`:
+- `Summary: 13 packages finished [3min 22s]`
+- Muncul peringatan non-fatal:
+  - `CMake Warning at /opt/ros/humble/share/ament_cmake_pclint/cmake/ament_pclint.cmake:117`
+  - Peringatan *deprecated* pada `/ardu_ws/src/sdformat_urdf/sdformat_urdf/src/sdformat_urdf.cpp` terkait `sdf::v14::Joint::ChildLinkName()` dan `ParentLinkName()`.
+
+*(Catatan pengecekan paket: menjalankan `ros2 pkg prefix` dengan beberapa argumen sekaligus menghasilkan galat `ros2: error: unrecognized arguments: ardupilot_gazebo ros_gz_sim`.)*
+
+### 4.4 Konfigurasi Path Resource Model dan Snapshot Image
+Berdasarkan `catatan.md`, agar model Iris beserta gimbal dapat ditemukan oleh `sdformat_urdf` dan Gazebo, direktori `share` milik `ardupilot_gazebo` harus ditambahkan ke `GZ_SIM_RESOURCE_PATH`, kemudian `SDF_PATH` disamakan dengan `GZ_SIM_RESOURCE_PATH`:
+```bash
+export GZ_SIM_RESOURCE_PATH="${GZ_SIM_RESOURCE_PATH}:/ardu_ws/install/ardupilot_gazebo/share"
+export SDF_PATH="$GZ_SIM_RESOURCE_PATH"
+```
+*(Belum pasti: pada `logs/sesi-gazebo-ringkas.txt` terlihat perintah `docker exec ardupilot-dds bash -c 'cat >> ~/.bashrc << "EOF"'` untuk menyimpan konfigurasi secara permanen, namun isi lengkap baris yang ditulis ke `~/.bashrc` tidak terekam pada log ringkas.)*
+
+Setelah instalasi dan build berhasil, container di-commit ke image baru dari host:
+```bash
+docker commit ardupilot-dds ardupilot/ardupilot-dev-ros:with-gz
+```
+
+---
+
+## 5. Cara Menjalankan
+
+### 5.1 Menjalankan SITL + ROS 2 DDS (Tanpa Gazebo)
+Di dalam container `ardupilot-dds` (`logs/sesi-2026-12-26-ringkas.txt`):
 ```bash
 cd /ardu_ws
 source install/setup.bash
@@ -215,111 +235,75 @@ ros2 launch ardupilot_sitl sitl_dds_udp.launch.py \
     master:=tcp:<IP_LOKAL>:5760 \
     sitl:=<IP_LOKAL>:5501
 ```
-*(Catatan: pada `logs/` asli, `<IP_LOKAL>` menggunakan alamat loopback lokal.)*
 
-Hasil peluncuran pertama dari `logs/sesi-2026-12-26.log`:
-- `micro_ros_agent` berjalan di UDP port `2019` (`discovery: 7400`, `transport: udp4`, `middleware: dds`).
-- `AP: ArduCopter V4.8.0-dev (1aa0c9c3)` dan `AP: ArduPilot Ready`.
-- `AP: DDS: initializing...`, `AP: DDS: Using UDP`, `AP: DDS: Init complete`.
-- `create_client` (`client_key: 0xAD000001`, `session_id: 0x81`) dan `session established`.
-- Sesi topik/pub/writer, sub/reader, dan service/replier lulus hingga `AP: DDS: Initialization passed`.
-- `Received 1447 parameters`, `Saved 1437 parameters to mav.parm`.
-- EKF3 terinisialisasi (`EKF3 IMU0 is using GPS`, `EKF3 IMU1 is using GPS`, `Field Elevation Set: 584m`).
-- Peluncuran pertama dihentikan manual dengan `Ctrl+C` (`SIGINT`), menghasilkan exit code `-2` pada `arducopter` dan `micro_ros_agent`, serta exit code `1` pada `mavproxy.py`.
-
-*(Belum pasti: peluncuran kedua di akhir `logs/sesi-2026-12-26.log` terpotong pada baris `[exec -3] AP: EKF3`, sehingga kelanjutan setelah baris tersebut tidak terekam.)*
-
-### 3.2 SITL dengan Peta dan Konsol
-
+### 5.2 Menjalankan SITL dengan Peta dan Konsol MAVProxy
 Berdasarkan `catatan.md`:
 ```bash
 ./Tools/autotest/sim_vehicle.py -v ArduCopter -N --console --map
 ```
-*(Belum pasti: direktori kerja saat menjalankan perintah ini dan output/hasil eksekusinya tidak terekam di `logs/sesi-2026-12-26.log`; jika peta tidak muncul, lihat bagian [5.7 Peta (`--map`) Tidak Muncul](#57-peta---map-tidak-muncul).)*
+*(Belum pasti: direktori kerja dan keluaran eksekusi perintah ini tidak terekam pada log ringkas. Jika peta tidak tampil, lihat bagian Kendala–Penyebab–Solusi.)*
+
+### 5.3 Menjalankan Simulasi Gazebo + ArduPilot SITL + ROS 2 (DDS)
+1. Di **host**, pastikan izin tampilan X11 aktif:
+   ```bash
+   xhost +local:docker
+   ```
+2. Di dalam **container** `ardupilot-dds`, pastikan `GZ_VERSION`, `GZ_SIM_RESOURCE_PATH`, dan `SDF_PATH` telah diatur serta workspace telah di-source, lalu jalankan:
+   ```bash
+   source /opt/ros/humble/setup.bash
+   source /ardu_ws/install/setup.bash
+   ros2 launch ardupilot_gz_bringup iris_runway.launch.py rviz:=true use_gz_tf:=true
+   ```
+Berdasarkan `logs/gz_launch.log`, peluncuran ini menjalankan komponen berikut:
+- `gz sim` (server & GUI `v8.16.0`) memuat world `runway.sdf` dengan plugin `dartsim` dan `ogre2`.
+- `robot_state_publisher` dan `create` (`ros_gz_sim`) untuk melakukan *spawn* entitas `iris` (`OK creation of entity.`).
+- `parameter_bridge` (`ros_gz_bridge`) yang menjembatani `/clock`, `joint_states`, `odometry`, `gz/tf`, `gz/tf_static`, `camera/image`, `camera/camera_info`, `air_pressure`, `imu`, `magnetometer`, `navsat`, `gpsfix`, dan `battery`.
+- `micro_ros_agent` (`udp4`, `dds`, port `2019`, namespace `/iris`).
+- `arducopter` (model `json`, antarmuka kontrol `<IP_LOKAL>:9002`, `SERIAL0` TCP `5760`, `SERIAL1` TCP `5762`, `SERIAL2` TCP `5763`, `Irlock` port `9005`, `sysid=1`).
+- `mavproxy.py` (`master tcp:<IP_LOKAL>:5760`, `sitl <IP_LOKAL>:5501`, `out <IP_LOKAL>:14550`, `out <IP_LOKAL>:14551`).
+- `rviz2` dan `relay`.
+- `GstCameraPlugin` mengalirkan video kamera ke `<IP_LOKAL>:5600`.
+
+### 5.4 Membersihkan Proses Sisa Simulasi
+Apabila proses simulasi sebelumnya masih tertahan setelah gagal atau dihentikan, bersihkan di dalam container (`logs/sesi-gazebo-ringkas.txt`):
+```bash
+pkill -9 -f "gz sim"; pkill -9 -f arducopter; pkill -9 -f micro_ros_agent; pkill -9 -f ros_gz
+```
 
 ---
 
-## 4. Verifikasi
+## 6. Verifikasi
 
-| Pemeriksaan | Perintah | Hasil | Sumber / Status |
+| Pemeriksaan | Perintah / Metode | Hasil yang Tercatat | Sumber / Status |
 | --- | --- | --- | --- |
-| Docker berjalan | `docker run hello-world` | `Hello from Docker!` | `logs/` |
-| Jaringan container bridge (setelah fix TTL) | `docker run --rm busybox ping -c 2 <IP_TUJUAN>` | `0% packet loss`, `ttl=63` | `logs/` |
-| DNS container bridge (setelah fix TTL) | `docker run --rm busybox nslookup archive.ubuntu.com` | Berhasil resolve dari `<IP_DNS>` | `logs/` |
-| Toolchain container | `which microxrceddsgen mavproxy.py arm-none-eabi-gcc` | Ketiga path ditemukan | `logs/` |
-| Build Waf & Colcon | `./waf copter` & `colcon build` | Waf sukses (`3m18.347s`), Colcon 4/4 paket selesai (`3min 13s`) | `logs/` |
-| Node ROS 2 | `ros2 node list` | Menampilkan `/ap` | `logs/` |
-| Proses `micro_ros_agent` | `ps aux \| grep [m]icro_ros_agent` | Proses berjalan di UDP port `2019` | `catatan.md` *(output mentah tidak ada di `logs/`)* |
-| Topik `/ap/*` | `ros2 topic list` | Topik `/ap/*` muncul | `catatan.md` *(daftar lengkap tidak ada di `logs/`)* |
-| Data `/ap/time` | `ros2 topic echo /ap/time --once` | `/ap/time` mengirim data | `catatan.md` *(output mentah tidak ada di `logs/`)* |
+| Docker berjalan | `docker run hello-world` | `Hello from Docker!` (setelah `reboot`) | `logs/sesi-2026-12-26-ringkas.txt` |
+| Konektivitas container bridge | `docker run --rm busybox ping -c 2 <IP_TUJUAN>` | `2 packets transmitted, 2 packets received, 0% packet loss` | `logs/sesi-2026-12-26-ringkas.txt` |
+| Kompilasi ArduCopter SITL | `./waf configure --board sitl --enable-DDS` & `./waf copter` | `configure` sukses (`3.588s`), `copter` sukses (`3m18.347s`) | `logs/sesi-2026-12-26-ringkas.txt` |
+| Kompilasi workspace SITL + DDS | `colcon build` | `Summary: 4 packages finished [3min 13s]` | `logs/sesi-2026-12-26-ringkas.txt` |
+| Node ROS 2 (SITL tanpa Gazebo) | `ros2 node list` | Menampilkan `/ap` (`micro_ros_agent` tidak tampil di daftar node) | `catatan.md` *(keluaran mentah tidak ada di log ringkas)* |
+| Proses `micro_ros_agent` | `ps aux \| grep [m]icro_ros_agent` | Proses berjalan pada UDP port `2019` | `catatan.md` *(keluaran mentah tidak ada di log ringkas)* |
+| Topik `/ap/*` dan `/ap/time` | `ros2 topic list` & `ros2 topic echo /ap/time --once` | Topik `/ap/*` muncul dan `/ap/time` mengirim data | `catatan.md` *(keluaran mentah tidak ada di log ringkas)* |
+| Kompilasi paket Gazebo | `colcon build` | `Summary: 13 packages finished [3min 22s]` | `logs/sesi-gazebo-ringkas.txt` |
+| Spawn model `iris` di Gazebo | `ros2 launch ardupilot_gz_bringup iris_runway.launch.py ...` | `OK creation of entity.`, `create-8: process has finished cleanly` | `logs/gz_launch.log`, `logs/sesi-gazebo-ringkas.txt` |
+| Inisialisasi DDS & ArduCopter (Gazebo) | Log `gz_launch.log` | `AP: ArduCopter V4.8.0-dev (1aa0c9c3)`, `AP: ArduPilot Ready`, `session established` (`client_key: 0xAD000001`), `AP: DDS: Initialization passed`, `Received 1447 parameters`, `Saved 1437 parameters to mav.parm`, `EKF3 IMU0/IMU1 is using GPS` | `logs/gz_launch.log` |
+| Respons kendali & penerbangan (Gazebo) | Log `gz_launch.log` & `catatan.md` | Mode `GUIDED` (`ACCEPTED`), `ARMED`, `NAV_TAKEOFF: ACCEPTED`, mencapai `height 15`, mode `RTL` (`ACCEPTED`), turun ke `height 5`, `DISARMED`; status akhir: *Gazebo + SITL berjalan, drone bergerak* | `logs/gz_launch.log`, `catatan.md` |
 
-> **Catatan tentang `micro_ros_agent`:** Berdasarkan `catatan.md` dan `logs/`, `micro_ros_agent` tidak muncul di `ros2 node list` (hanya `/ap` yang tampil). Gunakan `ps aux | grep [m]icro_ros_agent` dan `ros2 topic echo /ap/time --once` untuk memverifikasi agent dan aliran data.
->
-> **Belum pasti:** Nilai parameter `DDS_ENABLE` dan `DDS_DOMAIN_ID` tidak diperiksa secara terpisah di `logs/` maupun `catatan.md`.
-
----
-
-## 5. Troubleshooting
-
-### 5.1 `permission denied` pada `docker.sock`
-- **Error (`logs/`):**
-  ```text
-  permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
-  ```
-- **Penyebab (`catatan.md`):** Grup `docker` belum aktif pada sesi pengguna saat ini.
-- **Solusi (`catatan.md` & `logs/`):** Periksa dengan `groups` (atau `getent group docker`), lalu `reboot` (atau pastikan user sudah masuk grup `docker` dengan `sudo usermod -aG docker $USER`). Setelah reboot, `docker run hello-world` berhasil.
-
-### 5.2 Ping dari Container Bridge `100% packet loss` & DNS Timeout
-- **Error (`logs/`):**
-  ```text
-  2 packets transmitted, 0 packets received, 100% packet loss
-  ;; connection timed out; no servers could be reached
-  ```
-- **Penyebab (`logs/`):** Paket masuk dari jaringan host memiliki `ttl=1`, sehingga tidak dapat diteruskan ke container bridge.
-- **Solusi (`logs/` & `catatan.md`):** Jalankan aturan TTL mangle di host menggunakan interface default (`wlp1s0` pada sesi ini):
-  ```bash
-  IF=$(ip route show default | awk '{print $5; exit}')
-  sudo iptables -t mangle -A PREROUTING -i $IF -j TTL --ttl-set 64
-  ```
-  Setelah itu ping dari container bridge berhasil (`ttl=63`, `0% packet loss`) dan `nslookup` berhasil.
-- **Status belum pasti:** Persistensi aturan `iptables` setelah reboot belum diuji/dicatat.
-
-### 5.3 `ros2 node list` Kosong & `/ap/time` Tidak Ada
-- **Gejala (`catatan.md`):** Daftar node kosong dan topik `/ap/time` tidak muncul.
-- **Penyebab (`catatan.md`):** SITL sedang tidak berjalan.
-- **Solusi (`catatan.md`):** Jalankan ulang perintah `ros2 launch ardupilot_sitl sitl_dds_udp.launch.py ...` di bagian [3. Cara Menjalankan SITL](#3-cara-menjalankan-sitl).
-
-### 5.4 `micro_ros_agent` Tidak Muncul di `ros2 node list`
-- **Gejala (`catatan.md` & `logs/`):** Saat menjalankan `ros2 node list`, hanya `/ap` yang tampil.
-- **Solusi (`catatan.md`):** Verifikasi agent dengan:
-  ```bash
-  ps aux | grep [m]icro_ros_agent
-  ros2 topic echo /ap/time --once
-  ```
-  Berdasarkan `catatan.md`, proses berjalan di UDP port `2019` dan `/ap/time` mengirim data.
-
-### 5.5 Pesan Error Saat Menghentikan Launch dengan `Ctrl+C`
-- **Gejala (`logs/`):** Setelah menekan `Ctrl+C` (`SIGINT`), muncul:
-  - `[exec -3] EOF on TCP socket` / `[Errno 111] Connection refused sleeping`
-  - `[ERROR] [dds_udp.parm ...] process has died [exit code -2]`
-  - `[ERROR] [micro_ros_agent-1]: process has died [exit code -2]`
-  - `[ERROR] [exec -3]: process has died [exit code 1]`
-- **Keterangan:** Terjadi tepat setelah interupsi manual `^C[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)`.
-
-### 5.6 Warning `colcon build` (`stderr`)
-- **Gejala (`logs/`):** `2 packages had stderr output: ardupilot_dds_tests micro_ros_agent` (tetap `Summary: 4 packages finished [3min 13s]`).
-- **Detail:** `CMake Warning (dev)` pada `tinyxml2` vs `TinyXML2` di `micro_ros_agent`, serta `warning: build_py/install_lib: byte-compiling is disabled, skipping.` di `ardupilot_dds_tests`. Tidak menggagalkan build.
-
-### 5.7 Peta (`--map`) Tidak Muncul
-- **Gejala (`catatan.md`):** Saat menjalankan `./Tools/autotest/sim_vehicle.py -v ArduCopter -N --console --map`, peta tidak muncul.
-- **Solusi (`catatan.md`):**
-  1. Jalankan `xhost +local:docker` di **host**.
-  2. Cek library GUI (`wx`, `opencv`) di **container**.
-- **Catatan dari `logs/`:** `opencv-python-5.1.0.95` tercatat ikut terpasang saat `pip install -U MAVProxy`. *(Belum pasti: keberadaan library `wx` di container serta hasil verifikasi ulang setelah perbaikan tidak tercatat di `logs/` maupun `catatan.md`.)*
+> **Belum pasti:** Pemeriksaan eksplisit `ros2 node list` dan `ros2 topic list` pada saat simulasi Gazebo berjalan, serta nilai parameter `DDS_ENABLE` dan `DDS_DOMAIN_ID`, tidak tercatat dalam log ringkas maupun `logs/gz_launch.log`.
 
 ---
 
-## 6. Yang Belum Dikerjakan (Gazebo)
+## 7. Troubleshooting (Kendala, Penyebab, dan Solusi)
 
-- Integrasi **Gazebo** belum dikerjakan (tercantum di `catatan.md` sebagai belum dikerjakan, dan tidak ada langkah/log instalasi maupun pengujian Gazebo di `logs/sesi-2026-12-26.log`).
-- *(Belum pasti: versi Gazebo, plugin jembatan ArduPilot–Gazebo, dan kebutuhan GPU/display belum dicatat atau ditentukan.)*
+| No. | Kendala / Gejala (dari `logs/` & `catatan.md`) | Penyebab | Solusi | Status / Catatan |
+| --- | --- | --- | --- | --- |
+| 1 | `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock` | Keanggotaan grup `docker` belum aktif pada sesi pengguna saat itu (`catatan.md`). | Jalankan `sudo usermod -aG docker $USER`, periksa dengan `groups` atau `getent group docker`, lalu lakukan `reboot`. | Terverifikasi: `docker run hello-world` berhasil setelah `reboot`. |
+| 2 | `docker run --rm busybox ping -c 2 <IP_TUJUAN>` menghasilkan `2 packets transmitted, 0 packets received, 100% packet loss`. | Pembatasan TTL jaringan pada host/jaringan lokal (*belum pasti* apakah nilai `ttl=1` tertulis di log ringkas; tercatat di `README.md` sebelumnya dan `docs/`). | Disarankan menerapkan aturan TTL pada `iptables`: `sudo iptables -t mangle -A PREROUTING -i <interface> -j TTL --ttl-set 64`. | **Perlu diverifikasi:** `catatan.md` mencatat perlunya pengecekan apakah aturan ini benar dijalankan; setelah langkah pengambilan `IF`, ping kembali `0% packet loss`. Persistensi setelah `reboot` belum tercatat. |
+| 3 | `micro_ros_agent` tidak muncul pada keluaran `ros2 node list` (hanya `/ap` yang tampil). | Perilaku node agent sehingga tidak tercantum sebagai node ROS 2 biasa dalam keluaran `ros2 node list`. | Verifikasi menggunakan `ps aux \| grep [m]icro_ros_agent` dan `ros2 topic echo /ap/time --once`. | Terverifikasi (`catatan.md`): agent berjalan di UDP port `2019` dan `/ap/time` mengirim data. |
+| 4 | Daftar `ros2 node list` kosong dan topik `/ap/time` tidak tersedia. | Proses ArduPilot SITL sedang tidak berjalan (`catatan.md`). | Jalankan kembali perintah peluncuran SITL (`ros2 launch ardupilot_sitl sitl_dds_udp.launch.py ...`). | Terdokumentasi pada `catatan.md`. |
+| 5 | Peta (`--map`) tidak muncul saat menjalankan `./Tools/autotest/sim_vehicle.py -v ArduCopter -N --console --map`. | Akses tampilan GUI X11 dari container belum diizinkan atau pustaka GUI belum lengkap (`catatan.md`). | Jalankan `xhost +local:docker` pada **host** dan periksa ketersediaan pustaka GUI (`wx`, `opencv`) di dalam **container**. | **Belum pasti:** hasil pengujian ulang setelah perbaikan serta ketersediaan pustaka `wx` tidak tercatat di log. |
+| 6 | Laptop mengalami *crash* saat menjalankan `apt install` paket dependensi Gazebo di dalam container. | Gangguan sistem pada host ketika instalasi paket sedang berlangsung (`catatan.md` & `logs/sesi-gazebo-ringkas.txt`). | Jalankan kembali container (`docker start ardupilot-dds`), lalu jalankan `dpkg --configure -a` sebelum mengulangi `apt install`. | Terverifikasi pada `logs/sesi-gazebo-ringkas.txt`. |
+| 7 | `ros2: error: unrecognized arguments: ardupilot_gazebo ros_gz_sim` saat menjalankan `ros2 pkg prefix`. | Perintah `ros2 pkg prefix` hanya menerima satu nama paket pada setiap pemanggilan (`catatan.md`). | Jalankan `ros2 pkg prefix` secara terpisah untuk masing-masing paket. | Terverifikasi pada `catatan.md` dan `logs/sesi-gazebo-ringkas.txt`. |
+| 8 | Model Iris tidak muncul di Gazebo; `robot_state_publisher` gagal (`exit code -6`) dengan galat `Unable to find uri[package://ardupilot_gazebo/models/iris_with_standoffs]` dan `gimbal_small_3d`, `sdf::findFile()` callback kosong, serta `create-8` gagal (`exit code 255`: `Failed to get XML from topic [robot_description]`). | Penetapan `SDF_PATH` saja tidak mencukupi untuk menyelesaikan URI model `package://ardupilot_gazebo/...` (`catatan.md`). | Tambahkan direktori `share` milik `ardupilot_gazebo` (`/ardu_ws/install/ardupilot_gazebo/share`) ke `GZ_SIM_RESOURCE_PATH`, lalu tetapkan `SDF_PATH=$GZ_SIM_RESOURCE_PATH`. | Terverifikasi pada `catatan.md` dan `logs/gz_launch.log` (`OK creation of entity.`). |
+| 9 | Muncul `Got COMMAND_ACK: DO_LAND_START: FAILED`, `AP: Unable to start landing sequence`, dan `AP: Mode change to AUTO RTL failed: No landing sequence found`, serta beberapa `NAV_TAKEOFF: FAILED`. | **Belum pasti / tidak tercatat** (kemungkinan terkait ketiadaan misi *landing sequence* atau urutan perintah mode; tidak dikonfirmasi pada `catatan.md`). | Gunakan perintah mode `RTL` langsung (pada log berikutnya `DO_SET_MODE` ke `RTL` dan `NAV_TAKEOFF` selanjutnya berstatus `ACCEPTED` hingga `DISARMED`). | Tercatat pada `logs/gz_launch.log`. |
+| 10 | Galat penghentian (`process has died [exit code -2]` pada `arducopter`, `micro_ros_agent`, `gz sim`, serta `exit code 1` pada `mavproxy.py`). | Terjadi ketika proses peluncuran dihentikan secara manual (`Ctrl+C`) atau akibat kegagalan `robot_state_publisher`. | Jika masih terdapat proses sisa, bersihkan dengan `pkill -9 -f "gz sim"; pkill -9 -f arducopter; pkill -9 -f micro_ros_agent; pkill -9 -f ros_gz`. | Tercatat pada `logs/sesi-2026-12-26-ringkas.txt` dan `logs/sesi-gazebo-ringkas.txt`. |
+| 11 | Peringatan non-fatal pada log build dan runtime: `Failed to download /SRTM3/filelist_python`, `XML Element[gz_frame_id] ... not defined in SDF`, `SDFormat link ... has a <sensor>`, `kdl_parser` root link inertia, `amdgpu: os_same_file_description`, `QStandardPaths: XDG_RUNTIME_DIR not set`, `ArduPilot controller has reset`, `paramftp: bad count 1437 should be 1427`, serta peringatan `deprecated` pada `sdformat_urdf.cpp`. | Peringatan kompatibilitas bawaan pustaka, lingkungan `root` container, dan parser SDF/URDF; tidak menghentikan simulasi. | Tidak memerlukan tindakan perbaikan khusus selama entitas `iris` berhasil di-*spawn*, DDS terinisialisasi, dan drone merespons perintah. | Tercatat pada `logs/sesi-2026-12-26-ringkas.txt`, `logs/sesi-gazebo-ringkas.txt`, dan `logs/gz_launch.log`. |

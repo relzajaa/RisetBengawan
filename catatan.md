@@ -35,3 +35,27 @@ Laptop: HP EliteBook 845 G8, Ubuntu dualboot
 ## SITL dengan peta
 - Jalankan: `./Tools/autotest/sim_vehicle.py -v ArduCopter -N --console --map`
 - Peta tidak muncul: jalankan `xhost +local:docker` di host dan cek library GUI (wx, opencv) di container.
+
+## Rekap kendala dan solusi
+1. Docker `permission denied` -> grup docker belum aktif, reboot.
+2. Ping container 100% loss -> disarankan aturan TTL iptables (cek: apakah benar dipakai).
+3. micro_ros_agent tidak ada di node list -> cek proses dan `/ap/time`.
+4. Peta MAVProxy tidak muncul -> `xhost +local:docker` dan library GUI (wx, opencv).
+5. Laptop crash saat apt install -> `dpkg --configure -a`.
+6. `ros2 pkg prefix` hanya menerima satu paket per perintah.
+7. Iris tidak muncul di Gazebo (`Unable to find uri`) -> `SDF_PATH` saja belum cukup; tambahkan folder share ardupilot_gazebo ke GZ_SIM_RESOURCE_PATH, lalu SDF_PATH=$GZ_SIM_RESOURCE_PATH.
+
+## Status akhir
+Gazebo + SITL berjalan, drone bergerak.
+
+## Rekap kendala dan solusi
+1. Docker `permission denied` -> grup docker belum aktif, reboot.
+2. Ping container 100% loss -> disarankan aturan TTL iptables (cek: apakah benar dipakai).
+3. micro_ros_agent tidak ada di node list -> cek proses dan `/ap/time`.
+4. Peta MAVProxy tidak muncul -> `xhost +local:docker` dan library GUI (wx, opencv).
+5. Laptop crash saat apt install -> `dpkg --configure -a`.
+6. `ros2 pkg prefix` hanya menerima satu paket per perintah.
+7. Iris tidak muncul di Gazebo (`Unable to find uri`) -> `SDF_PATH` saja belum cukup; tambahkan folder share ardupilot_gazebo ke GZ_SIM_RESOURCE_PATH, lalu SDF_PATH=$GZ_SIM_RESOURCE_PATH.
+
+## Status akhir
+Gazebo + SITL berjalan, drone bergerak.
