@@ -1,0 +1,303 @@
+# Panduan Instalasi ArduPilot SITL, ROS 2 (DDS), dan Gazebo
+
+Panduan ringkas untuk memasang dan menjalankan simulasi drone ArduPilot SITL dengan ROS 2 Humble dan Gazebo Harmonic di dalam Docker pada Ubuntu.
+
+---
+
+## 1. Spesifikasi
+
+| Komponen | Nilai |
+| --- | --- |
+| Sistem Operasi Host | Ubuntu 24.04 (`amd64`) |
+| GPU | AMD Renoir |
+| Sistem Operasi Container | Ubuntu 22.04 (`amd64`) |
+| ROS 2 | Humble |
+| Gazebo | Harmonic (`gz-sim` 8) |
+| Firmware SITL | ArduCopter `V4.8.0-dev` |
+| Image Docker | `ardupilot/ardupilot-dev-ros` (`:with-msgs`, `:with-gz`) |
+| Nama Container | `ardupilot-dds` (`--network host`, `~/ardu_ws` → `/ardu_ws`) |
+
+---
+
+## 2. Instalasi Docker
+
+Siapkan kunci GPG dan repositori resmi Docker untuk Ubuntu.
+```bash
+sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+```
+
+Pasang paket Docker Engine beserta plugin pendukungnya.
+```bash
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+Tambahkan pengguna ke grup `docker`, lalu lakukan `reboot` agar perubahan aktif.
+```bash
+sudo usermod -aG docker $USER
+sudo reboot
+```
+
+Uji instalasi Docker setelah komputer menyala kembali.
+```bash
+docker run hello-world
+```
+
+Uji koneksi internet dari dalam container bridge.
+```bash
+docker run --rm busybox ping -c 2 8.8.8.8
+```
+
+Jika ping mengalami kehilangan paket penuh, terapkan aturan TTL pada antarmuka jaringan default di host.
+```bash
+IF=$(ip route show default | awk '{print $5; exit}')
+sudo iptables -t mangle -A PREROUTING -i $IF -j TTL --ttl-set 64
+```
+
+Clone repositori Docker resmi ArduPilot dan bangun image dasar.
+```bash
+cd ~
+git clone https://github.com/ArduPilot/ardupilot_dev_docker.git
+cd ~/ardupilot_dev_docker/docker
+docker build -t ardupilot/ardupilot-dev-ros -f Dockerfile_dev-ros .
+```
+
+Buat folder workspace, izinkan akses layar X11, dan buat container `ardupilot-dds`.
+```bash
+mkdir -p ~/ardu_ws
+xhost +local:docker
+
+docker run -dit --name ardupilot-dds \
+  --restart unless-stopped \
+  --network host \
+  --device-cgroup-rule='c 166:* rmw' --device-cgroup-rule='c 188:* rmw' \
+  -v /dev:/dev \
+  -v "$HOME/ardu_ws":/ardu_ws -w /ardu_ws \
+  -e DISPLAY="$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix \
+  ardupilot/ardupilot-dev-ros bash
+```
+
+Masuk ke container, pasang MAVProxy serta `ros-humble-micro-ros-msgs`, lalu aktifkan *auto-source* ROS 2.
+```bash
+docker exec -it ardupilot-dds bash
+pip install -U MAVProxy
+apt update && apt install -y ros-humble-micro-ros-msgs
+echo 'source /opt/ros/humble/setup.bash' >> ~/.bashrc
+echo '[ -f /ardu_ws/install/setup.bash ] && source /ardu_ws/install/setup.bash' >> ~/.bashrc
+exit
+```
+
+Simpan kondisi container ke image snapshot agar paket tambahan tidak hilang.
+```bash
+docker commit ardupilot-dds ardupilot/ardupilot-dev-ros:with-msgs
+```
+
+---
+
+## 3. ArduPilot SITL
+
+Masuk kembali ke container dan clone `micro_ros_agent` serta `ardupilot` ke `/ardu_ws/src`.
+```bash
+docker exec -it ardupilot-dds bash
+mkdir -p /ardu_ws/src
+cd /ardu_ws/src
+git clone --recursive -b humble https://github.com/micro-ROS/micro-ROS-Agent.git micro_ros_agent
+git clone --recurse-submodules https://github.com/ArduPilot/ardupilot.git
+cd /ardu_ws/src/ardupilot && git submodule update --init --recursive
+```
+
+Konfigurasi dan kompilasi firmware ArduCopter SITL dengan dukungan DDS menggunakan Waf.
+```bash
+cd /ardu_ws/src/ardupilot
+./waf distclean
+./waf configure --board sitl --enable-DDS
+./waf copter
+```
+
+Bangun seluruh paket workspace ROS 2 dengan `colcon`.
+```bash
+cd /ardu_ws
+source /opt/ros/humble/setup.bash
+colcon build
+```
+
+---
+
+## 4. Gazebo
+
+Izinkan akses layar X11 dari host sebelum menjalankan Gazebo.
+```bash
+xhost +local:docker
+```
+
+Masuk ke container, tambahkan repositori resmi OSRF, dan pasang Gazebo Harmonic.
+```bash
+docker exec -it ardupilot-dds bash
+export DEBIAN_FRONTEND=noninteractive
+apt update
+apt install -y wget lsb-release gnupg ca-certificates
+wget https://packages.osrfoundation.org/gazebo.gpg -O /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable $(lsb_release -cs) main" | tee /etc/apt/sources.list.d/gazebo-stable.list > /dev/null
+apt update
+apt install -y gz-harmonic
+echo 'export GZ_VERSION=harmonic' >> ~/.bashrc
+export GZ_VERSION=harmonic
+```
+
+Pasang `vcstool` serta `rosdep`, lalu impor repositori Gazebo ke `/ardu_ws/src`.
+```bash
+apt install -y python3-vcstool python3-rosdep
+cd /ardu_ws
+export GZ_VERSION=harmonic
+vcs import --input https://raw.githubusercontent.com/ArduPilot/ardupilot_gz/main/ros2_gz.repos --recursive --skip-existing src
+```
+
+Tambahkan daftar `rosdep` untuk Gazebo Harmonic dan pasang seluruh dependensi yang diperlukan.
+```bash
+mkdir -p /etc/ros/rosdep/sources.list.d
+wget https://raw.githubusercontent.com/osrf/osrf-rosdep/master/gz/00-gazebo.list -O /etc/ros/rosdep/sources.list.d/00-gazebo.list
+apt update
+rosdep update
+cd /ardu_ws
+source /opt/ros/humble/setup.bash
+export GZ_VERSION=harmonic
+rosdep install --from-paths src --ignore-src -y
+apt install -y \
+  python3-dev python3-numpy python3-pip python3-setuptools \
+  libopencv-dev rapidjson-dev \
+  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+  gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-gl
+```
+
+Kompilasi paket Gazebo menggunakan `colcon` dengan menunjuk Python sistem secara eksplisit.
+```bash
+cd /ardu_ws
+source /opt/ros/humble/setup.bash
+export GZ_VERSION=harmonic
+colcon build --packages-up-to ardupilot_gz_bringup \
+  --cmake-args -DPython3_EXECUTABLE=/usr/bin/python3
+source /ardu_ws/install/setup.bash
+```
+
+Atur path resource model agar Gazebo menemukan model Iris dan simpan ke `~/.bashrc` container.
+```bash
+echo 'export GZ_SIM_RESOURCE_PATH="/ardu_ws/install/ardupilot_gazebo/share${GZ_SIM_RESOURCE_PATH:+:$GZ_SIM_RESOURCE_PATH}"' >> ~/.bashrc
+echo 'export SDF_PATH="$GZ_SIM_RESOURCE_PATH"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+Simpan kondisi container setelah instalasi Gazebo selesai ke image snapshot baru.
+```bash
+exit
+docker commit ardupilot-dds ardupilot/ardupilot-dev-ros:with-gz
+```
+
+---
+
+## 5. Cara Menjalankan
+
+### SITL + ROS 2 (Tanpa Gazebo)
+Jalankan simulasi SITL dengan DDS di dalam container.
+```bash
+cd /ardu_ws
+source install/setup.bash
+ros2 launch ardupilot_sitl sitl_dds_udp.launch.py \
+    transport:=udp4 \
+    synthetic_clock:=True \
+    wipe:=False \
+    model:=quad \
+    speedup:=1 \
+    slave:=0 \
+    instance:=0 \
+    defaults:=$(ros2 pkg prefix ardupilot_sitl)/share/ardupilot_sitl/config/default_params/copter.parm,$(ros2 pkg prefix ardupilot_sitl)/share/ardupilot_sitl/config/default_params/dds_udp.parm \
+    sim_address:=127.0.0.1 \
+    master:=tcp:127.0.0.1:5760 \
+    sitl:=127.0.0.1:5501
+```
+
+### SITL dengan Peta dan Konsol
+Jalankan skrip `sim_vehicle.py` di dalam container untuk membuka konsol dan peta MAVProxy.
+```bash
+./Tools/autotest/sim_vehicle.py -v ArduCopter -N --console --map
+```
+
+### Gazebo + SITL + ROS 2
+Aktifkan izin X11 di host, lalu luncurkan simulasi drone Iris di runway dari dalam container.
+```bash
+# di host
+xhost +local:docker
+
+# di container
+source /opt/ros/humble/setup.bash
+source /ardu_ws/install/setup.bash
+ros2 launch ardupilot_gz_bringup iris_runway.launch.py rviz:=true use_gz_tf:=true
+```
+
+### Terbang via MAVProxy
+Hubungkan MAVProxy ke simulasi yang sedang berjalan melalui terminal lain.
+```bash
+mavproxy.py --master=udp:127.0.0.1:14550
+```
+
+Ketik perintah berikut secara berurutan pada prompt MAVProxy untuk lepas landas dan mendarat.
+```text
+mode guided
+arm throttle
+takeoff 5
+mode land
+```
+
+### Menghentikan Proses Sisa
+Gunakan perintah ini di dalam container apabila ada proses simulasi yang masih tertahan.
+```bash
+pkill -9 -f "gz sim"; pkill -9 -f arducopter; pkill -9 -f micro_ros_agent; pkill -9 -f ros_gz
+```
+
+---
+
+## 6. Verifikasi
+
+Pastikan Docker dapat menjalankan container uji.
+```bash
+docker run hello-world
+```
+
+Pastikan container bridge dapat terhubung ke internet tanpa kehilangan paket.
+```bash
+docker run --rm busybox ping -c 2 8.8.8.8
+```
+
+Pastikan node `/ap` muncul, agen `micro_ros_agent` aktif, dan topik `/ap/time` mengirim data saat SITL berjalan.
+```bash
+ros2 node list
+ps aux | grep [m]icro_ros_agent
+ros2 topic list | grep /ap
+ros2 topic echo /ap/time --once
+```
+
+Hasil yang teramati:
+- Docker menampilkan `Hello from Docker!` dan ping `8.8.8.8` menerima seluruh paket.
+- Kompilasi ArduCopter SITL, workspace ROS 2, dan paket Gazebo berhasil selesai.
+- Peta MAVProxy berhasil ditampilkan.
+- Gazebo dan ArduCopter SITL berjalan bersama, model Iris muncul di landasan, serta drone bergerak mengikuti perintah terbang.
+
+---
+
+## 7. Troubleshooting
+
+| Masalah | Penyebab | Solusi |
+| --- | --- | --- |
+| Akses `docker.sock` ditolak (`permission denied`). | Keanggotaan grup `docker` belum aktif pada sesi pengguna. | Jalankan `sudo usermod -aG docker $USER`, lalu lakukan `reboot`. |
+| Ping ke `8.8.8.8` dari container bridge kehilangan 100% paket. | Paket masuk dari jaringan mengalami pembatasan TTL sehingga tidak diteruskan ke bridge Docker. | Terapkan aturan `sudo iptables -t mangle -A PREROUTING -i <interface> -j TTL --ttl-set 64` di host. |
+| `micro_ros_agent` tidak tampil di `ros2 node list`. | Agen tidak terdaftar sebagai node ROS 2 biasa dalam keluaran perintah tersebut. | Periksa menggunakan `ps aux \| grep [m]icro_ros_agent` dan `ros2 topic echo /ap/time --once`. |
+| `ros2 node list` kosong dan topik `/ap/time` tidak ada. | Simulasi ArduPilot SITL sedang tidak berjalan. | Jalankan ulang perintah peluncuran SITL. |
+| Peta MAVProxy (`--map`) tidak muncul. | Izin tampilan X11 belum aktif atau pustaka GUI belum tersedia di container. | Jalankan `xhost +local:docker` di host dan periksa ketersediaan pustaka `wx` serta `opencv` di container. |
+| Sistem mengalami kegagalan mendadak saat instalasi paket `apt` berlangsung. | Gangguan sistem pada host memutus proses konfigurasi paket di dalam container. | Jalankan `docker start ardupilot-dds`, masuk ke container, lalu jalankan `dpkg --configure -a` sebelum mengulangi `apt install`. |
+| `ros2 pkg prefix` gagal mengenali argumen tambahan. | Perintah `ros2 pkg prefix` hanya menerima satu nama paket per eksekusi. | Panggil `ros2 pkg prefix` secara terpisah untuk masing-masing paket. |
+| Model Iris tidak muncul di Gazebo (`Unable to find uri`). | Penetapan `SDF_PATH` saja tidak cukup untuk menyelesaikan lokasi model `ardupilot_gazebo`. | Tambahkan `/ardu_ws/install/ardupilot_gazebo/share` di depan `GZ_SIM_RESOURCE_PATH`, samakan `SDF_PATH=$GZ_SIM_RESOURCE_PATH`, lalu simpan di `~/.bashrc` container. |
+| Proses simulasi gagal berhenti atau bertabrakan saat dijalankan ulang. | Proses Gazebo, ArduCopter, atau agen dari sesi sebelumnya masih aktif. | Hentikan proses sisa dengan `pkill -9 -f "gz sim"; pkill -9 -f arducopter; pkill -9 -f micro_ros_agent; pkill -9 -f ros_gz`. |
