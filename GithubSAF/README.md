@@ -231,7 +231,7 @@ docker commit ardupilot-dds ardupilot/ardupilot-dev-ros:with-gz
 
 ## 5. Cara Menjalankan
 
-### -> SITL + ROS 2 (Tanpa Gazebo)
+### ◈ SITL + ROS 2 (Tanpa Gazebo)
 
 `[container]` Jalankan simulasi SITL dengan DDS.
 ```bash
@@ -251,7 +251,7 @@ ros2 launch ardupilot_sitl sitl_dds_udp.launch.py \
     sitl:=127.0.0.1:5501
 ```
 
-### -> SITL dengan Peta dan Konsol
+### ⌖ SITL dengan Peta dan Konsol
 
 `[container]` Pindah ke direktori ArduPilot dan jalankan `sim_vehicle.py` untuk membuka konsol dan peta MAVProxy.
 ```bash
@@ -262,7 +262,7 @@ cd /ardu_ws/src/ardupilot
 > [!NOTE]
 > **Catatan:** Perintah terbang (`mode guided`, `arm throttle`, `takeoff 5`, `mode land`) diketik langsung pada terminal yang sama setelah prompt MAVProxy muncul.
 
-### -> Gazebo + SITL + ROS 2
+### ⬢ Gazebo + SITL + ROS 2
 
 `[host]` Aktifkan izin layar X11 sebelum menjalankan simulasi.
 ```bash
@@ -281,7 +281,7 @@ source /ardu_ws/install/setup.bash
 ros2 launch ardupilot_gz_bringup iris_runway.launch.py rviz:=true use_gz_tf:=true
 ```
 
-### -> Terbang via MAVProxy (Gazebo + SITL ROS 2)
+### ✈ Terbang via MAVProxy (Gazebo + SITL ROS 2)
 
 `[host]` Buka terminal baru, lalu masuk ke dalam container `ardupilot-dds`.
 ```bash
